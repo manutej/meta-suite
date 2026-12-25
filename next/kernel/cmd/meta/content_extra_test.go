@@ -2,8 +2,8 @@ package main
 
 // Tests added in the refactor phase of `meta content` for behaviour the red tests (content_test.go, locked)
 // leave open: the run directory is the only place the command writes, status is read-only, concurrent puts
-// and detects leave a set (and its ledger history) consistent, and detect reports the findings' own
-// independence keys.
+// and detects leave a set (and its ledger history) consistent, detect reports the findings' own
+// independence keys, and how_checked.json says in words what the content sets show.
 
 import (
 	"bytes"
@@ -203,5 +203,61 @@ func TestContentDetectKeepsFindingsIndependenceKeys(t *testing.T) {
 	d := readDetections(t, filepath.Join(contentDir(dir, "film"), "detections.jsonl"))
 	if len(d) != 1 || fmt.Sprint(d[0].IndependentPublishers) != "[www.www.example.org]" {
 		t.Fatalf("independent_publishers %+v, want the finding's key unchanged", d)
+	}
+}
+
+// how_checked.json says in words what the content sets show: a summary line per set, and a limit for a
+// set with lines no finding backs, with contested lines, that is stale or that was never checked.
+func TestContentInReportSentences(t *testing.T) {
+	dir, ids := contentRun(t)
+	must(t, "", "content put", dir, "--name", "film", "--file", contentFile(t, "items.json"))
+	must(t, "", "content put", dir, "--name", "page", "--file", contentFile(t, "items-clean.json"))
+	meta(t, "", "content detect", dir, "--name", "film", "--rules", rulesFile(t, "rules.tmpl.json", ids), "--framing", contentFile(t, "framing.json"))
+
+	read := func() (summary, limits string) {
+		t.Helper()
+		must(t, "", "report", dir)
+		var hc struct {
+			Summary []string `json:"summary"`
+			Limits  []string `json:"limits"`
+		}
+		readJSON(t, filepath.Join(dir, "how_checked.json"), &hc)
+		return strings.Join(hc.Summary, "\n"), strings.Join(hc.Limits, "\n")
+	}
+	s, l := read()
+	for _, want := range []string{
+		`Content "film": 12 lines checked against the findings: 3 verified, 1 on a single source, 3 contested, 3 unsupported, 2 framing.`,
+		`Content "page": 3 lines, not yet checked against the findings.`,
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("summary lacks %q:\n%s", want, s)
+		}
+	}
+	for _, want := range []string{
+		`Content "film" has 3 lines that state facts no finding backs.`,
+		`Content "film" has 3 lines on contested points; both sides need to be shown.`,
+		`Content "page" was never checked against the findings.`,
+	} {
+		if !strings.Contains(l, want) {
+			t.Errorf("limits lack %q:\n%s", want, l)
+		}
+	}
+	if strings.Contains(l, "out of date") {
+		t.Errorf("a fresh set is reported out of date:\n%s", l)
+	}
+
+	cpath := filepath.Join(contentDir(dir, "film"), "content.json")
+	if err := os.WriteFile(cpath, bytes.Replace(readBytes(t, cpath), []byte("about trust"), []byte("about hope"), 1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, l := read(); !strings.Contains(l, `Content "film" changed since it was last checked, or its findings or rules did; its line counts may be out of date.`) {
+		t.Errorf("stale set not in limits:\n%s", l)
+	}
+
+	// A run without content sets says nothing about content.
+	dir2, _ := contentRun(t)
+	must(t, "", "report", dir2)
+	if b := readBytes(t, filepath.Join(dir2, "how_checked.json")); bytes.Contains(b, []byte(`Content \"`)) {
+		t.Errorf("a run without content mentions content:\n%s", b)
 	}
 }

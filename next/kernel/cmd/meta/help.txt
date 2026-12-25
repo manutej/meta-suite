@@ -327,7 +327,8 @@ sources, independent publishers, regions gathered or not, verified / single-sour
 disagreements and changes over time (conflicts.json by kind), the agreement rule with its time window,
 deviations, retracted claims (with reasons), the spec hash, every gate (G1..G7) as passed /
 failed / unchecked with the reason, plain-language summary and limits, the sources list, and the
-content sets ({name, items, counts, state} sorted by name, from `meta content`).
+content sets ({name, items, counts, state} sorted by name, from `meta content`; each set also adds a
+summary sentence and limits for unsupported or contested lines and for a set stale or never checked).
 Validated as HowChecked before it is written.
 Args: <run_dir>
 Gotchas:
