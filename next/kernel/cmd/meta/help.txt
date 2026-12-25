@@ -270,10 +270,13 @@ carrying its content_sha256, so the history is in the ledger.
 Output (exit 0): {name, items, content_sha256, path}.
 Exit 1: {valid:false, errors[]}, each error at the JSON pointer of the offending item or field (/2/id,
 /0/t_end); nothing is stored and the attempt is logged. Fix the named item and put again.
-Exit 2 kinds: usage (bad flags or slug), io (--file unreadable), not_a_run.
+Exit 2 kinds: usage (bad flags or slug), io (--file unreadable; content/ or content/<slug>/ is not a plain
+directory, e.g. a symbolic link: the kernel writes only inside the run), not_a_run.
 Gotchas:
   - Detections made before a re-put stay on disk and `meta content status` reports them stale: run
     `meta content detect` again after every put.
+  - Puts and detects of one set wait for each other (lock content/<slug>/meta.json.lock), so concurrent
+    calls each land whole and the ledger lists them in the order the files were written.
 
 ## content detect
 Give every item of a content set a verdict against findings.jsonl, by rules you write: --rules is
@@ -290,14 +293,16 @@ Verdict per item, first rule that applies:
 Args: <run_dir> --name <slug> --rules <rules.json> [--framing <framing.json>]
 Writes: content/<slug>/detections.jsonl (one line per item, item order: {id, section, t_start, t_end,
 text, verdict, finding_ids[], independent_publishers[]}, sorted arrays, no timestamps: the same inputs
-give the same bytes), content/<slug>/rules.json (a byte copy of --rules) and
-content/<slug>/detections.summary.json {name, content_sha256, findings_sha256, rules_sha256, counts,
-detected_at}. Ledger: a "content detect" event whose data has kind "content_detect" and the summary.
+give the same bytes; independent_publishers are the matched findings' independence_keys as written),
+content/<slug>/rules.json (a byte copy of --rules) and content/<slug>/detections.summary.json {name,
+content_sha256, findings_sha256, rules_sha256, counts, detected_at}. Ledger: a "content detect" event
+whose data has kind "content_detect" and the summary.
 Output: the summary plus blocking[{id, verdict, text}] (unsupported and contested items, item order).
 Exit 0 when nothing is unsupported or contested; exit 1 otherwise (a verdict, like a failing gate).
 Exit 2 kinds: precondition (no such set: `meta content put` first; no findings.jsonl: run
 `meta findings verify` first), rules_unknown_finding (a rule names an id that is not a finding; the
-message lists every such id), usage (a pattern that is not valid RE2, or empty), invalid_json, io.
+message lists every such id), usage (a pattern that is not valid RE2, or empty), invalid_json, io (as
+for put).
 Gotchas:
   - Unsupported is not "false": it is a line that states a fact no finding backs. Back it with a finding
     and a rule, reword it as framing, or cut it.
@@ -312,7 +317,8 @@ findings, rules) otherwise; never_detected before the first detect. Hashes, not 
 bytes makes it fresh again.
 Args: <run_dir> --name <slug>
 Output: {name, state, reasons[]}. Exit 0 only when fresh; exit 1 for stale or never_detected.
-Exit 2 kinds: usage, not_a_run, precondition (no such set).
+It only reads: no ledger event, no lock, so it also answers on a read-only run.
+Exit 2 kinds: usage, not_a_run, precondition (no such set), io (as for put).
 `meta report` carries the same state for every set in how_checked.json "content".
 
 ## report
