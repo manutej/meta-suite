@@ -13,6 +13,7 @@ import (
 
 	"github.com/manutej/meta-suite/next/kernel/internal/claims"
 	"github.com/manutej/meta-suite/next/kernel/internal/config"
+	"github.com/manutej/meta-suite/next/kernel/internal/content"
 	"github.com/manutej/meta-suite/next/kernel/internal/findings"
 	"github.com/manutej/meta-suite/next/kernel/internal/fsx"
 	"github.com/manutej/meta-suite/next/kernel/internal/graph"
@@ -76,25 +77,26 @@ type Source struct {
 
 // HowChecked is how_checked.json.
 type HowChecked struct {
-	RunID          string             `json:"run_id"`
-	GeneratedAt    string             `json:"generated_at"`
-	Mode           string             `json:"mode"`
-	Kernel         string             `json:"kernel"`
-	ConfigHash     string             `json:"config_hash"`
-	SpecHash       string             `json:"spec_hash,omitempty"`
-	SchemaVersion  string             `json:"schema_version"`
-	Rule           string             `json:"rule"`
-	MinIndependent int                `json:"min_independent"`
-	Counts         Counts             `json:"counts"`
-	Gates          []Gate             `json:"gates"`
-	GatesPassed    int                `json:"gates_passed"`
-	GatesFailed    int                `json:"gates_failed"`
-	GatesUnchecked int                `json:"gates_unchecked"`
-	Summary        []string           `json:"summary"`
-	Limits         []string           `json:"limits"`
-	Deviations     []Deviation        `json:"deviations"`
-	Retractions    []model.Retraction `json:"retractions"`
-	Sources        []Source           `json:"sources"`
+	RunID          string              `json:"run_id"`
+	GeneratedAt    string              `json:"generated_at"`
+	Mode           string              `json:"mode"`
+	Kernel         string              `json:"kernel"`
+	ConfigHash     string              `json:"config_hash"`
+	SpecHash       string              `json:"spec_hash,omitempty"`
+	SchemaVersion  string              `json:"schema_version"`
+	Rule           string              `json:"rule"`
+	MinIndependent int                 `json:"min_independent"`
+	Counts         Counts              `json:"counts"`
+	Gates          []Gate              `json:"gates"`
+	GatesPassed    int                 `json:"gates_passed"`
+	GatesFailed    int                 `json:"gates_failed"`
+	GatesUnchecked int                 `json:"gates_unchecked"`
+	Summary        []string            `json:"summary"`
+	Limits         []string            `json:"limits"`
+	Deviations     []Deviation         `json:"deviations"`
+	Retractions    []model.Retraction  `json:"retractions"`
+	Sources        []Source            `json:"sources"`
+	Content        []content.SetReport `json:"content"`
 }
 
 var gateNames = map[string]string{
@@ -109,6 +111,8 @@ var gateNames = map[string]string{
 
 // Build computes how_checked.json for a run. dated_claims counts claims with dated content (graph.Dated: an
 // as_of or an ISO date as value or object, D-087); retracted claims are listed, and counted nowhere else.
+// content lists the run's content sets (`meta content`) with their last detect counts and freshness; each
+// set also adds a summary sentence and its limits (unsupported or contested lines, stale or never checked).
 func Build(r *runs.Run, cfg *config.Config) (*HowChecked, error) {
 	strip := cfg.Independence.StripPrefixes
 	hc := &HowChecked{
@@ -257,6 +261,10 @@ func Build(r *runs.Run, cfg *config.Config) (*HowChecked, error) {
 	sort.Slice(hc.Retractions, func(i, j int) bool { return hc.Retractions[i].ID < hc.Retractions[j].ID })
 	c.RetractedClaims = len(hc.Retractions)
 
+	if hc.Content, err = content.Report(r); err != nil {
+		return nil, err
+	}
+
 	hc.Gates = gates(r, cfg)
 	for _, g := range hc.Gates {
 		switch g.Status {
@@ -397,7 +405,48 @@ func summary(hc *HowChecked) []string {
 	if c.Deviations > 0 {
 		s = append(s, fmt.Sprintf("The process departed from its plan in %s, each logged with a reason.", plural(c.Deviations, "place", "places")))
 	}
+	for _, set := range hc.Content {
+		s = append(s, contentSummary(set))
+	}
 	return s
+}
+
+// contentSummary is one sentence per content set: its size and, once detected, its verdict counts (zeros
+// left out), in the order a reader weighs them.
+func contentSummary(set content.SetReport) string {
+	lines := plural(set.Items, "line", "lines")
+	if set.State == content.NeverDetected {
+		return fmt.Sprintf("Content %q: %s, not yet checked against the findings.", set.Name, lines)
+	}
+	var parts []string
+	for _, v := range []struct{ verdict, words string }{
+		{content.Verified, "verified"}, {content.SingleSource, "on a single source"}, {content.Contested, "contested"},
+		{content.Unsupported, "unsupported"}, {content.Framing, "framing"},
+	} {
+		if n := set.Counts[v.verdict]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n, v.words))
+		}
+	}
+	return fmt.Sprintf("Content %q: %s checked against the findings: %s.", set.Name, lines, strings.Join(parts, ", "))
+}
+
+// contentLimits are what a content set leaves open for the reader: lines no finding backs, lines on
+// contested points, and verdicts that are out of date or were never made.
+func contentLimits(set content.SetReport) []string {
+	if set.State == content.NeverDetected {
+		return []string{fmt.Sprintf("Content %q was never checked against the findings.", set.Name)}
+	}
+	var l []string
+	if n := set.Counts[content.Unsupported]; n > 0 {
+		l = append(l, fmt.Sprintf("Content %q has %s no finding backs.", set.Name, plural(n, "line that states a fact", "lines that state facts")))
+	}
+	if n := set.Counts[content.Contested]; n > 0 {
+		l = append(l, fmt.Sprintf("Content %q has %s; both sides need to be shown.", set.Name, plural(n, "line on a contested point", "lines on contested points")))
+	}
+	if set.State == content.Stale {
+		l = append(l, fmt.Sprintf("Content %q changed since it was last checked, or its findings or rules did; its line counts may be out of date.", set.Name))
+	}
+	return l
 }
 
 func limits(hc *HowChecked) []string {
@@ -420,6 +469,9 @@ func limits(hc *HowChecked) []string {
 		if g.Status == "unchecked" && g.Reason != "not part of this build" {
 			l = append(l, fmt.Sprintf("Not checked: %s (%s).", strings.ToLower(g.Name[:1])+g.Name[1:], g.Reason))
 		}
+	}
+	for _, set := range hc.Content {
+		l = append(l, contentLimits(set)...)
 	}
 	l = append(l, "Disagreements are listed, not resolved: weighing them is left to the reader.")
 	return l

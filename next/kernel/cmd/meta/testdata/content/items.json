@@ -1,0 +1,14 @@
+[
+  {"id": "open", "section": "intro", "t_start": 0, "t_end": 4.5, "text": "Imagine a company in 2026."},
+  {"section": "place", "t_start": 4.5, "t_end": 9, "text": "Org Alpha is based in City One."},
+  {"id": "parts", "section": "place", "text": "Org Alpha includes Unit Delta, and it sits in City One."},
+  {"text": "Org Beta includes Unit Gamma."},
+  {"id": "size", "section": "size", "text": "Org Alpha employs about 12,000 people."},
+  {"id": "size-and-place", "section": "size", "text": "In City One, the payroll counts 12000 people."},
+  {"id": "other-size", "section": "size", "text": "One filing says 15,000 people."},
+  {"id": "founded", "text": "It was founded in 1999."},
+  {"id": "launch", "text": "The first office opened on 2025-03-04."},
+  {"id": "target", "text": "ORG ALPHA is admired by many."},
+  {"id": "mood", "text": "This is a story about trust."},
+  {"id": "imagine-fact", "text": "Imagine this: Org Alpha sits in City One."}
+]

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/manutej/meta-suite/next/kernel/internal/content"
 	"github.com/manutej/meta-suite/next/kernel/internal/cover"
 	"github.com/manutej/meta-suite/next/kernel/internal/fsx"
 	"github.com/manutej/meta-suite/next/kernel/internal/kerr"
@@ -54,6 +55,8 @@ func inferType(path string) string {
 		return "HowChecked"
 	case base == "retractions.jsonl":
 		return "Retraction"
+	case base == content.ContentFile:
+		return content.SchemaType
 	}
 	return ""
 }
@@ -127,6 +130,14 @@ func cmdValidate(e *env, args []string) int {
 			}
 		}
 		res.Records = len(lines)
+	case canon == content.SchemaType:
+		// The whole array is one ContentSet; the kernel's own rules (trimmed text, unique ids, time order) are
+		// the ones `meta content put` applies, so validate and put agree.
+		errs, items, err := content.Check(doc)
+		if err != nil {
+			return e.fail(err)
+		}
+		res.Errors, res.Records = append(res.Errors, errs...), len(items)
 	case schema.IsArray(doc):
 		errs, n, err := schema.ValidateArray(canon, doc)
 		if err != nil {

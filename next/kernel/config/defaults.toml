@@ -137,6 +137,16 @@ sequential_min_longest_chain = 4
 split_min_two_sidedness = 0.6
 timeline_min_temporal_density = 0.4
 
+[content]
+# `meta content detect`: an item that matches no finding's rule and no framing pattern is "unsupported" when
+# it carries a fact marker, else "framing". RE2, matched case-insensitively. The brief's targets (brief.json
+# "targets") are always added as case-insensitive literal markers, since a named target is a factual subject.
+fact_markers = [
+  '\b\d{4}-\d{2}-\d{2}\b',   # ISO-like dates: 2025-03-04
+  '\b\d{4}-\d{2}\b',          # year-month: 2025-03
+  '\p{Nd}',                   # any decimal digit, in any script (RE2's \d is ASCII only): years, counts, amounts
+]
+
 [report]
 # Gates listed in how_checked.json. A gate with no recorded result is reported "unchecked", with the reason.
 gates = ["G1", "G2", "G3", "G4", "G5", "G6", "G7"]

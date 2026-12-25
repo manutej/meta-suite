@@ -11,7 +11,7 @@ import (
 // Fixtures in testdata/ are SYNTHETIC (hand-written to exercise the schemas); see testdata/README.txt.
 
 func TestEveryCoreTypeEmbedded(t *testing.T) {
-	want := []string{"ArtifactPlan", "Brief", "Claim", "ClaimInput", "Conflicts", "Cover", "Coverage", "DomainGraph", "EditScript",
+	want := []string{"ArtifactPlan", "Brief", "Claim", "ClaimInput", "Conflicts", "ContentSet", "Cover", "Coverage", "DomainGraph", "EditScript",
 		"Finding", "HowChecked", "Interface", "Judgment", "LedgerEvent", "Probes", "RegionGraph", "Retraction", "RunRecord",
 		"SectionMap", "Spec"}
 	if got := Types(); !reflect.DeepEqual(got, want) {

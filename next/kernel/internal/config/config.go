@@ -115,6 +115,9 @@ type Config struct {
 		Gates       []string `toml:"gates" json:"gates"`
 		Implemented []string `toml:"implemented" json:"implemented"`
 	} `toml:"report" json:"report"`
+	Content struct {
+		FactMarkers []string `toml:"fact_markers" json:"fact_markers"`
+	} `toml:"content" json:"content"`
 	Check struct {
 		AtomCount     int `toml:"atom_count" json:"atom_count"`
 		SkillMaxWords int `toml:"skill_max_words" json:"skill_max_words"`
@@ -161,7 +164,7 @@ func Parse(b []byte, source string) (*Config, error) {
 		"schema", "mode_aliases", "loop.d2_reentry_max", "intake.re_expand_max", "roles", "claims.allowed_stages",
 		"lens.pullback.min_independent", "lens.pullback.numeric_rel_tol", "lens.pullback.as_of_window", "graph.merge_threshold",
 		"independence.strip_prefixes", "gates.g2.injection_patterns", "ledger.kinds", "gates.g6.terms", "gates.g6.tokens", "gates.g6.phrases", "artifact.forms",
-		"artifact.layout", "report.gates", "report.implemented", "check.atom_count", "check.skill_max_words", "units", "unit_codes",
+		"artifact.layout", "content.fact_markers", "report.gates", "report.implemented", "check.atom_count", "check.skill_max_words", "units", "unit_codes",
 	}
 	for _, m := range []string{"fast", "deep_narrow", "deep_broad"} {
 		for _, k := range []string{"review_passes", "max_regions", "k", "g3_layers", "g3_pair_cap", "g4", "r2",
@@ -190,6 +193,17 @@ func Parse(b []byte, source string) (*Config, error) {
 	for i, p := range c.Gates.G2.InjectionPatterns {
 		if _, err := regexp.Compile("(?i)" + p); err != nil {
 			return nil, fmt.Errorf("config %s: gates.g2.injection_patterns[%d]: %v", source, i, err)
+		}
+	}
+	if len(c.Content.FactMarkers) == 0 {
+		return nil, fmt.Errorf("config %s: content.fact_markers must list at least one RE2 pattern", source)
+	}
+	for i, p := range c.Content.FactMarkers {
+		if p == "" {
+			return nil, fmt.Errorf("config %s: content.fact_markers[%d] is empty (it would mark every line)", source, i)
+		}
+		if _, err := regexp.Compile("(?i)" + p); err != nil {
+			return nil, fmt.Errorf("config %s: content.fact_markers[%d]: %v", source, i, err)
 		}
 	}
 	switch c.Lens.Pullback.AsOfWindow {
