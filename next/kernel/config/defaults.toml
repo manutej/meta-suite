@@ -144,7 +144,7 @@ timeline_min_temporal_density = 0.4
 fact_markers = [
   '\b\d{4}-\d{2}-\d{2}\b',   # ISO-like dates: 2025-03-04
   '\b\d{4}-\d{2}\b',          # year-month: 2025-03
-  '\d',                       # any digit: years, counts, amounts, percentages
+  '\p{Nd}',                   # any decimal digit, in any script (RE2's \d is ASCII only): years, counts, amounts
 ]
 
 [report]

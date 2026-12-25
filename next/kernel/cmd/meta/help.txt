@@ -287,8 +287,8 @@ Verdict per item, first rule that applies:
      "contested" or a side of a disagreement in conflicts.json), else verified if any is verified, else
      single_source;
   2. a framing pattern matches: framing;
-  3. a fact marker matches (config content.fact_markers: digits and ISO-like dates; plus the brief's
-     targets as literal text): unsupported;
+  3. a fact marker matches (config content.fact_markers: digits in any script and ISO-like dates; plus
+     the brief's targets as literal text): unsupported;
   4. otherwise framing.
 Args: <run_dir> --name <slug> --rules <rules.json> [--framing <framing.json>]
 Writes: content/<slug>/detections.jsonl (one line per item, item order: {id, section, t_start, t_end,

@@ -261,3 +261,27 @@ func TestContentInReportSentences(t *testing.T) {
 		t.Errorf("a run without content mentions content:\n%s", b)
 	}
 }
+
+// A fact marker is any decimal digit, not only ASCII: RE2's \d is [0-9], so full-width or Arabic-Indic
+// digits would let a dated claim pass as framing (fail open).
+func TestContentFactMarkersCatchNonASCIIDigits(t *testing.T) {
+	dir, _ := contentRun(t)
+	items := filepath.Join(t.TempDir(), "items.json")
+	doc := `[{"id":"cjk","text":"創業は２０２６年。"},{"id":"ar","text":"تأسست في ٢٠٢٦"},{"id":"mood","text":"A story about trust."}]`
+	if err := os.WriteFile(items, []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	none := filepath.Join(t.TempDir(), "none.json")
+	if err := os.WriteFile(none, []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	must(t, "", "content put", dir, "--name", "intl", "--file", items)
+	meta(t, "", "content detect", dir, "--name", "intl", "--rules", none)
+	got := map[string]string{}
+	for _, d := range readDetections(t, filepath.Join(contentDir(dir, "intl"), "detections.jsonl")) {
+		got[d.ID] = d.Verdict
+	}
+	if want := map[string]string{"cjk": "unsupported", "ar": "unsupported", "mood": "framing"}; fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("verdicts %v, want %v", got, want)
+	}
+}
