@@ -13,6 +13,7 @@ import (
 
 	"github.com/manutej/meta-suite/next/kernel/internal/claims"
 	"github.com/manutej/meta-suite/next/kernel/internal/config"
+	"github.com/manutej/meta-suite/next/kernel/internal/content"
 	"github.com/manutej/meta-suite/next/kernel/internal/findings"
 	"github.com/manutej/meta-suite/next/kernel/internal/fsx"
 	"github.com/manutej/meta-suite/next/kernel/internal/graph"
@@ -76,25 +77,26 @@ type Source struct {
 
 // HowChecked is how_checked.json.
 type HowChecked struct {
-	RunID          string             `json:"run_id"`
-	GeneratedAt    string             `json:"generated_at"`
-	Mode           string             `json:"mode"`
-	Kernel         string             `json:"kernel"`
-	ConfigHash     string             `json:"config_hash"`
-	SpecHash       string             `json:"spec_hash,omitempty"`
-	SchemaVersion  string             `json:"schema_version"`
-	Rule           string             `json:"rule"`
-	MinIndependent int                `json:"min_independent"`
-	Counts         Counts             `json:"counts"`
-	Gates          []Gate             `json:"gates"`
-	GatesPassed    int                `json:"gates_passed"`
-	GatesFailed    int                `json:"gates_failed"`
-	GatesUnchecked int                `json:"gates_unchecked"`
-	Summary        []string           `json:"summary"`
-	Limits         []string           `json:"limits"`
-	Deviations     []Deviation        `json:"deviations"`
-	Retractions    []model.Retraction `json:"retractions"`
-	Sources        []Source           `json:"sources"`
+	RunID          string              `json:"run_id"`
+	GeneratedAt    string              `json:"generated_at"`
+	Mode           string              `json:"mode"`
+	Kernel         string              `json:"kernel"`
+	ConfigHash     string              `json:"config_hash"`
+	SpecHash       string              `json:"spec_hash,omitempty"`
+	SchemaVersion  string              `json:"schema_version"`
+	Rule           string              `json:"rule"`
+	MinIndependent int                 `json:"min_independent"`
+	Counts         Counts              `json:"counts"`
+	Gates          []Gate              `json:"gates"`
+	GatesPassed    int                 `json:"gates_passed"`
+	GatesFailed    int                 `json:"gates_failed"`
+	GatesUnchecked int                 `json:"gates_unchecked"`
+	Summary        []string            `json:"summary"`
+	Limits         []string            `json:"limits"`
+	Deviations     []Deviation         `json:"deviations"`
+	Retractions    []model.Retraction  `json:"retractions"`
+	Sources        []Source            `json:"sources"`
+	Content        []content.SetReport `json:"content"`
 }
 
 var gateNames = map[string]string{
@@ -109,6 +111,7 @@ var gateNames = map[string]string{
 
 // Build computes how_checked.json for a run. dated_claims counts claims with dated content (graph.Dated: an
 // as_of or an ISO date as value or object, D-087); retracted claims are listed, and counted nowhere else.
+// content lists the run's content sets (`meta content`) with their last detect counts and freshness.
 func Build(r *runs.Run, cfg *config.Config) (*HowChecked, error) {
 	strip := cfg.Independence.StripPrefixes
 	hc := &HowChecked{
@@ -256,6 +259,10 @@ func Build(r *runs.Run, cfg *config.Config) (*HowChecked, error) {
 	}
 	sort.Slice(hc.Retractions, func(i, j int) bool { return hc.Retractions[i].ID < hc.Retractions[j].ID })
 	c.RetractedClaims = len(hc.Retractions)
+
+	if hc.Content, err = content.Report(r); err != nil {
+		return nil, err
+	}
 
 	hc.Gates = gates(r, cfg)
 	for _, g := range hc.Gates {

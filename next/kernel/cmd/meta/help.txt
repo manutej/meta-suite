@@ -256,12 +256,72 @@ Deviation (D-080): log every place you departed from an op's contract or order, 
 counted in how_checked.json for reviewers to skim; nobody approves them.
 Output: {seq, kind}.
 
+## content put
+Store user-facing content (a film script, a page, a deck) in the run as a content set, so each line can
+be checked against the findings. --file is a JSON array of items (ContentSet):
+  {"id"?: string, "section"?: string, "t_start"?: number, "t_end"?: number, "text": string}
+Rules: --name matches ^[a-z0-9][a-z0-9-]{0,63}$ (else usage); at least 1 item; every text non-empty after
+trimming; ids unique (an item without an id is named c-0001, c-0002, ... by its 1-based position); t_end
+>= t_start when both are given.
+Args: <run_dir> --name <slug> --file <items.json>
+Writes: content/<slug>/content.json (the input bytes, unchanged) and content/<slug>/meta.json {name,
+items, content_sha256, put_at}. Putting the same name again replaces the set; each put is a ledger event
+carrying its content_sha256, so the history is in the ledger.
+Output (exit 0): {name, items, content_sha256, path}.
+Exit 1: {valid:false, errors[]}, each error at the JSON pointer of the offending item or field (/2/id,
+/0/t_end); nothing is stored and the attempt is logged. Fix the named item and put again.
+Exit 2 kinds: usage (bad flags or slug), io (--file unreadable), not_a_run.
+Gotchas:
+  - Detections made before a re-put stay on disk and `meta content status` reports them stale: run
+    `meta content detect` again after every put.
+
+## content detect
+Give every item of a content set a verdict against findings.jsonl, by rules you write: --rules is
+{"<finding id>": ["<RE2 regex>", ...], ...}, matched case-insensitively against each item's text.
+Optional --framing is {"patterns": ["<RE2 regex>", ...]} for lines that set a scene rather than state a fact.
+Verdict per item, first rule that applies:
+  1. some finding's pattern matches: contested if any matched finding is contested (confidence
+     "contested" or a side of a disagreement in conflicts.json), else verified if any is verified, else
+     single_source;
+  2. a framing pattern matches: framing;
+  3. a fact marker matches (config content.fact_markers: digits and ISO-like dates; plus the brief's
+     targets as literal text): unsupported;
+  4. otherwise framing.
+Args: <run_dir> --name <slug> --rules <rules.json> [--framing <framing.json>]
+Writes: content/<slug>/detections.jsonl (one line per item, item order: {id, section, t_start, t_end,
+text, verdict, finding_ids[], independent_publishers[]}, sorted arrays, no timestamps: the same inputs
+give the same bytes), content/<slug>/rules.json (a byte copy of --rules) and
+content/<slug>/detections.summary.json {name, content_sha256, findings_sha256, rules_sha256, counts,
+detected_at}. Ledger: a "content detect" event whose data has kind "content_detect" and the summary.
+Output: the summary plus blocking[{id, verdict, text}] (unsupported and contested items, item order).
+Exit 0 when nothing is unsupported or contested; exit 1 otherwise (a verdict, like a failing gate).
+Exit 2 kinds: precondition (no such set: `meta content put` first; no findings.jsonl: run
+`meta findings verify` first), rules_unknown_finding (a rule names an id that is not a finding; the
+message lists every such id), usage (a pattern that is not valid RE2, or empty), invalid_json, io.
+Gotchas:
+  - Unsupported is not "false": it is a line that states a fact no finding backs. Back it with a finding
+    and a rule, reword it as framing, or cut it.
+  - Contested lines need both sides shown; the kernel never picks a winner.
+  - Rules are keyed by finding id: after `meta findings verify` changes the findings, stale ids fail
+    loudly (rules_unknown_finding) rather than silently matching nothing.
+
+## content status
+Say whether a set's detections still hold: fresh when content.json, findings.jsonl and the stored
+rules.json all hash as they did at the last detect; stale (one reason per changed input: content,
+findings, rules) otherwise; never_detected before the first detect. Hashes, not timestamps: restoring the
+bytes makes it fresh again.
+Args: <run_dir> --name <slug>
+Output: {name, state, reasons[]}. Exit 0 only when fresh; exit 1 for stale or never_detected.
+Exit 2 kinds: usage, not_a_run, precondition (no such set).
+`meta report` carries the same state for every set in how_checked.json "content".
+
 ## report
 Write how_checked.json, built ONLY from recorded gate results and counts from the run's files: claims,
 sources, independent publishers, regions gathered or not, verified / single-source / contested,
 disagreements and changes over time (conflicts.json by kind), the agreement rule with its time window,
 deviations, retracted claims (with reasons), the spec hash, every gate (G1..G7) as passed /
-failed / unchecked with the reason, plain-language summary and limits, and the sources list.
+failed / unchecked with the reason, plain-language summary and limits, the sources list, and the
+content sets ({name, items, counts, state} sorted by name, from `meta content`).
 Validated as HowChecked before it is written.
 Args: <run_dir>
 Gotchas:

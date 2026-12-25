@@ -336,6 +336,63 @@
           "claim_ids"
         ]
       }
+    },
+    "content": {
+      "description": "The run's content sets (`meta content put`), sorted by name: items as recorded at put, verdict counts of the last `meta content detect` ({} when never detected), and whether those verdicts still match the content, findings and rules.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "contested": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "verified": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "single_source": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "framing": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unsupported": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "state": {
+            "enum": [
+              "fresh",
+              "stale",
+              "never_detected"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "items",
+          "counts",
+          "state"
+        ]
+      }
     }
   },
   "required": [

@@ -33,7 +33,7 @@ const exitContract = `
 Exit codes: 0 success (result on stdout) | 1 verdict: invalid, gate failed or unchecked, merge refused
 (full JSON report on stdout) | 2 could not run: {"error":{"kind","message"}} on stderr, stdout empty.
 Error kinds: usage, io, config, precondition, not_a_run, invalid_json, bad_token, unknown_region,
-ledger, ledger_corrupt, kernel_fault, exists, internal.
+ledger, ledger_corrupt, kernel_fault, exists, rules_unknown_finding, internal.
 `
 
 func wantsHelp(args []string) bool {
