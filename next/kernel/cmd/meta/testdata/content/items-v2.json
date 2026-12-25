@@ -1,0 +1,4 @@
+[
+  {"id": "place", "section": "one", "t_start": 0, "t_end": 3, "text": "Org Alpha is based in City One."},
+  {"id": "mood", "section": "two", "t_start": 3, "t_end": 6, "text": "This is a story about trust."}
+]

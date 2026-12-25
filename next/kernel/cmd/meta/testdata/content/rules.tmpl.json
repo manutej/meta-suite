@@ -1,0 +1,7 @@
+{
+  "{{located_in}}": ["\\bcity one\\b"],
+  "{{has_part_delta}}": ["unit delta"],
+  "{{beta_gamma}}": ["unit gamma"],
+  "{{headcount_12000}}": ["\\b12,?000\\b"],
+  "{{headcount_15000}}": ["\\b15,?000\\b"]
+}
